@@ -48,10 +48,10 @@ def basecall_hyb_ski( infiles, outfiles, stage=None, cp=None):
     # We know input is single, so we can grab the infile 
     infile = infiles[0]
 
-    # Get parameters
+    # Get general parameters
     logging.info(f'handling stage={stage} to outdir={outdir}')
     resource_dir = os.path.abspath(os.path.expanduser( cp.get('barseq','resource_dir')))
-    microscope_profile = cp.get('experiment','microscope_profile')
+
     stage_mode = cp.get(stage,'stage_mode')
     image_type = cp.get(stage, 'image_type')
     image_channels = cp.get(image_type, 'channels').split(',')
@@ -59,24 +59,17 @@ def basecall_hyb_ski( infiles, outfiles, stage=None, cp=None):
     position_group = cp.getint('barseq','position_group')
     logging.debug(f'resource_dir={resource_dir} image_type={image_type} image_channels={image_channels}')
 
-    logging.info(f'handling {len(infiles)} input files e.g. {infiles[0]} ')
-    (dirpath, base, file_label, ext) = split_path(os.path.abspath(infiles[0]))
-    (prefix, subdir) = os.path.split(dirpath)
-    logging.debug(f'dirpath={dirpath} base={base} ext={ext} prefix={prefix} subdir={subdir}')
-
-    # Microscope params
+    # Microscope/experiment params
+    microscope_profile = cp.get('experiment','microscope_profile')
     thresh_str = cp.get( microscope_profile, f'threshold_{stage_mode}')
     prominence_str = cp.get( microscope_profile, f'prominence_{stage_mode}')
     logging.debug(f'params. thresh_str={thresh_str} prominence_str={prominence_str} evaluating... ')
     thresh = eval( thresh_str )
     prominence = eval( prominence_str )
-
     all_genes_channel = cp.get( stage_mode, 'all_genes_channel')
-    # allgenes_channel_hyb = get_config_list(cp, stage, 'allgenes_channel_hyb')
     channel_names =  get_config_list(cp, stage_mode, 'channels')
-    all_genes_ch = channel_names_index_map(all_genes_channel, channel_names)
-    logging.debug(f'all_genes_ch={all_genes_ch} thresh={thresh} prominence={prominence}')
-
+    all_genes_chidx = channel_names_index_map(all_genes_channel, channel_names)
+    logging.debug(f'all_genes_chidx={all_genes_chidx} thresh={thresh} prominence={prominence}')
 
     # Stage-specific tool params   
     relaxed = cp.getboolean( stage, 'relaxed')
@@ -85,6 +78,12 @@ def basecall_hyb_ski( infiles, outfiles, stage=None, cp=None):
     num_c = cp.getint( stage, 'num_c')
     trim = cp.getint(stage, 'trim')
     cropf = cp.getfloat(stage, 'cropf')
+
+
+    logging.info(f'handling {len(infiles)} input files e.g. {infiles[0]} ')
+    (dirpath, base, file_label, ext) = split_path(os.path.abspath(infiles[0]))
+    (prefix, subdir) = os.path.split(dirpath)
+    logging.debug(f'dirpath={dirpath} base={base} ext={ext} prefix={prefix} subdir={subdir}')
 
     (dirpath, base ) = os.path.split(infile)
     ( base, ext ) = os.path.splitext(base)
@@ -104,9 +103,8 @@ def basecall_hyb_ski( infiles, outfiles, stage=None, cp=None):
     if len(hyb_2.shape) == 2:
         hyb_2 = np.expand_dims(hyb_2, axis=0)
 
-    # zero-ing all-genes channel 3 (index 2)
-    hyb_2[all_genes_ch,:,:] = 0  
-    logging.debug(f'basecalling {infile} hyb_2.shape = {hyb_2.shape} all_genes_ch = {all_genes_ch} thresh={thresh} prominence={prominence}')
+    hyb_2[all_genes_chidx,:,:] = 0  
+    logging.debug(f'basecalling {infile} hyb_2.shape = {hyb_2.shape} all_genes_chidx = {all_genes_chidx} thresh={thresh} prominence={prominence}')
     
     lroi_x=[]
     lroi_y=[]
@@ -114,7 +112,7 @@ def basecall_hyb_ski( infiles, outfiles, stage=None, cp=None):
     sig_t=[]
     mask = np.zeros_like(hyb_2)
     for n in range(num_c):
-        if n == all_genes_ch:
+        if n == all_genes_chidx:
             mask[n, :, :] = 0
             continue
         else:
@@ -124,9 +122,8 @@ def basecall_hyb_ski( infiles, outfiles, stage=None, cp=None):
             a_max = extrema.h_maxima(a_masked, prominence[n])
             label_peaks = label(a_max)
             m = regionprops(label_peaks, a_masked)
-            # m_t = regionprops_table(label_peaks, a_masked)
             mask[n,:,:] = uint16m(binary_dilation(a_max))
-            [lroi_x, lroi_y, id_t, sig_t] = quantify_peaks( lroi_x, lroi_y, id_t, sig_t, m, hyb_2)
+            [lroi_x, lroi_y, id_t, sig_t] = quantify_peaks( lroi_x, lroi_y, id_t, sig_t, m, hyb_2, all_genes_chidx)
 
     # Write mask_hyb image. 
     (dirpath, base ) = os.path.split(infile)
@@ -170,26 +167,34 @@ def flat_np_list(xss):
     return np.array(flat_list)
 
 
-def quantify_peaks(lroi_x, lroi_y, id_t, sig_t, m, hyb_2):
+def quantify_peaks(lroi_x, lroi_y, id_t, sig_t, m, hyb_2, all_genes_chidx):
     """
     Basecalling function:
     1. Based on the regionprops results per tile, this function creates hyb basecalling output and 
        decodes the gene
     2. Returns the basecall output to the calling function
-    """ 
+    """
+    # make channe_to_gene map
+    # skip all_genes_chidx 
+    ch_to_gene = {}
+    to_channel = 0
+    for i in range(len(hyb_2)):
+        if i == all_genes_chidx:
+            pass
+        else:
+            ch_to_gene[i] = to_channel
+            to_channel += 1 
+
     sig1=[]
     lroi1_x=[]
     lroi1_y=[]
     id1=[]
-    ch_to_gene={0:0, 1:1, 3:2}  # skip all_genes_ch=2
+    # ch_to_gene={0:0, 1:1, 3:2}  # skip all_genes_ch=2
     for i, peaks in enumerate(m):
         lroi1_x.append(peaks.centroid[0])
         lroi1_y.append(peaks.centroid[1])
         sig1.append(peaks.intensity_max)
         peaks_s = print_regionprop(peaks)
-        # logging.debug(f'hyb_2 = {hyb_2}')
-        # logging.debug(f'hyb_2.shape = {hyb_2.shape}')
-        # logging.debug(f'\n [{i}] {peaks_s}')
         id1.append( ch_to_gene[ np.argmax( hyb_2[:, peaks.coords[0][0], peaks.coords[0][1]]) ])
     lroi_x.append(lroi1_x)
     lroi_y.append(lroi1_y)
