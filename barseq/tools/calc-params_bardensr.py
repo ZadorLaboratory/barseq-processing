@@ -58,6 +58,7 @@ def calc_params_bardensr( infiles, outfiles, stage=None, cp=None):
     resource_dir = os.path.abspath(os.path.expanduser( cp.get('barseq','resource_dir')))
     image_type = cp.get(stage, 'image_type')
     image_channels = cp.get(image_type, 'channels').split(',')
+    stage_mode = cp.get(stage, 'stage_mode')
     logging.debug(f'resource_dir={resource_dir} image_type={image_type} image_channels={image_channels}')
 
     first_infile = infiles[0][0]
@@ -75,8 +76,8 @@ def calc_params_bardensr( infiles, outfiles, stage=None, cp=None):
     logging.debug(f'noisefloor_ini={noisefloor_ini} noisefloor_final={noisefloor_final} trim={trim} cropf={cropf}')
 
     # load codebook TSV from resource_dir
-    codebook_file = cp.get(stage, 'codebook_file')
-    codebook_bases = get_config_list(cp, stage, 'codebook_bases')
+    codebook_file = cp.get(stage_mode, 'codebook_file')
+    codebook_bases = get_config_list(cp, stage_mode, 'codebook_bases')
     cbfile = os.path.join(resource_dir, codebook_file)
     logging.info(f'loading codebook file: {cbfile}')
     codebook_df = load_codebook_file(cbfile)

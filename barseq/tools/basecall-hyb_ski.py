@@ -51,6 +51,8 @@ def basecall_hyb_ski( infiles, outfiles, stage=None, cp=None):
     # Get parameters
     logging.info(f'handling stage={stage} to outdir={outdir}')
     resource_dir = os.path.abspath(os.path.expanduser( cp.get('barseq','resource_dir')))
+    microscope_profile = cp.get('experiment','microscope_profile')
+    stage_mode = cp.get(stage,'stage_mode')
     image_type = cp.get(stage, 'image_type')
     image_channels = cp.get(image_type, 'channels').split(',')
     image_regex = cp.get('barseq','image_regex')
@@ -62,22 +64,27 @@ def basecall_hyb_ski( infiles, outfiles, stage=None, cp=None):
     (prefix, subdir) = os.path.split(dirpath)
     logging.debug(f'dirpath={dirpath} base={base} ext={ext} prefix={prefix} subdir={subdir}')
 
-    # Stage-specific tool params
-    all_genes_ch = cp.getint(stage, 'all_genes_ch')    
-    thresh_str = cp.get( stage, 'thresh')    
+    # Microscope params
+    thresh_str = cp.get( microscope_profile, f'threshold_{stage_mode}')
+    prominence_str = cp.get( microscope_profile, f'prominence_{stage_mode}')
+    logging.debug(f'params. thresh_str={thresh_str} prominence_str={prominence_str} evaluating... ')
+    thresh = eval( thresh_str )
+    prominence = eval( prominence_str )
+
+    all_genes_channel = cp.get( stage_mode, 'all_genes_channel')
+    # allgenes_channel_hyb = get_config_list(cp, stage, 'allgenes_channel_hyb')
+    channel_names =  get_config_list(cp, stage_mode, 'channels')
+    all_genes_ch = channel_names_index_map(all_genes_channel, channel_names)
+    logging.debug(f'all_genes_ch={all_genes_ch} thresh={thresh} prominence={prominence}')
+
+
+    # Stage-specific tool params   
     relaxed = cp.getboolean( stage, 'relaxed')
     no_deconv = cp.getboolean( stage, 'no_deconv')
     filter_overlap = cp.getint( stage, 'filter_overlap')
     num_c = cp.getint( stage, 'num_c')
     trim = cp.getint(stage, 'trim')
     cropf = cp.getfloat(stage, 'cropf')
-    
-    # Parameters that need evaluation
-    prominence_str = cp.get( stage, 'prominence')
-    logging.debug(f'params. thresh_str={thresh_str} prominence_str={prominence_str} evaluating... ')
-    prominence = eval( prominence_str ) 
-    thresh = eval( thresh_str )
-    logging.debug(f'all_genes_ch={all_genes_ch} thresh={thresh} prominence={prominence}')
 
     (dirpath, base ) = os.path.split(infile)
     ( base, ext ) = os.path.splitext(base)
@@ -156,11 +163,6 @@ def basecall_hyb_ski( infiles, outfiles, stage=None, cp=None):
     # Write out joblib
     logging.info(f'Writing results to {outfile}')
     joblib.dump(data_dict, outfile)
-
-    # Write out DF
-    
-
-
 
 
 def flat_np_list(xss):

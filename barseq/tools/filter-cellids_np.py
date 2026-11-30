@@ -102,10 +102,9 @@ def filter_cellid_np(infiles, outfiles, stage=None, cp=None):
 
     for slice_id in list(cell_df['slice_id'].unique()):
         sdf = cell_df[cell_df['slice_id'] == slice_id ]
-        
-        #
-        #   Find neighbor candidates. 
-        #
+        sdf.reset_index(inplace=True, drop=True)
+        logging.debug(f'Handing slice {slice_id}  n_cells={len(sdf)}')
+        #   Find neighbors by distance.  
         c = np.column_stack((sdf['cent_x'], sdf['cent_y']))
         tree = cKDTree( c )
         #sparse_dist = tree.sparse_distance_matrix(tree, 
@@ -120,6 +119,7 @@ def filter_cellid_np(infiles, outfiles, stage=None, cp=None):
         cell_id = sparse_dist.row
         nearest_neigh_id = sparse_dist.col
         dist_vals = sparse_dist.data
+        logging.debug(f'cKDTree: got {len(cell_id)} neighbor cell pairs.')
 
         cell_ids = sdf.loc[cell_id]['cell_id'].copy()
         nearest_neigh_ids = sdf.loc[nearest_neigh_id]['cell_id'].copy()

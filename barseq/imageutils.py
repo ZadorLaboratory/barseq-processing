@@ -28,7 +28,6 @@ SIM_THRESH = .95
 
 def channel_names_index_map(select_channels, image_channels):
     '''
-
     Given ordered channel name list and list of desired channels, 
     return index list to pull from input image. 
 
@@ -39,8 +38,17 @@ def channel_names_index_map(select_channels, image_channels):
 
     select_channels = ['TxRed', 'GFP', 'YFP', 'Cy5']
     -> [2,0,1,3]
+
+    If query is single, return single answer. 
+
     '''
     idx_list = []
+    # If parameter is a single channel, adjust for rest of mapping. 
+    is_single = False
+    if isinstance(select_channels, str):
+        select_channels = [ select_channels ]
+        is_single = True
+
     for selname in select_channels:
         try:
             ch_idx = image_channels.index(selname)
@@ -48,7 +56,10 @@ def channel_names_index_map(select_channels, image_channels):
         except ValueError as ve:
             logging.error('Channel name {selname} not in image_channels={image_channels}. Check config. ')
             raise
-    return idx_list
+    if is_single:
+        return idx_list[0]
+    else:
+        return idx_list
 
 def channel_names_id_reverse_map(channel_list):
     '''
