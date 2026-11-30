@@ -184,7 +184,7 @@ def quantify_peaks(lroi_x, lroi_y, id_t, sig_t, m, hyb_2, all_genes_chidx):
         else:
             ch_to_gene[i] = to_channel
             to_channel += 1 
-
+    logging.debug(f'quantify_peaks channel mappings: {ch_to_gene}')
     sig1=[]
     lroi1_x=[]
     lroi1_y=[]
