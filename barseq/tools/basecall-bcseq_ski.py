@@ -94,11 +94,13 @@ def basecall_bcseq_ski(infiles, outfiles, stage=None, cp=None):
         logging.debug(f'made outdir={outdir}')
 
     image_type = cp.get(stage, 'image_type')
+    stage_mode = cp.get(stage, 'stage_mode')
     channel_names = get_config_list(cp, image_type, 'channels')
-    basecall_channels = get_config_list(cp, stage, 'basecall_channels')
+    basecall_channels = get_config_list(cp, stage_mode, 'basecall_channels')
     ch_idx = channel_names_index_map(basecall_channels, channel_names)
     num_c = len(ch_idx)
 
+    # stage-specific parameters
     rolthresh = _parse_per_channel(cp.get(stage, 'rolthresh'), num_c)
     gaussrad = float(cp.get(stage, 'gaussrad', fallback='0'))
     bgnrad = int(cp.get(stage, 'bgnrad', fallback='0'))

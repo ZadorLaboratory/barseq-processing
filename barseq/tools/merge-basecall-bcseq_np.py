@@ -32,8 +32,9 @@ def merge_basecall_bcseq_pd( infiles, outfiles, stage=None, cp=None ):
         os.makedirs(outdir, exist_ok=True)
         logging.debug(f'made outdir={outdir}')
            
-    # Collect channels to translate. 
-    basecall_channels = get_config_list(cp, stage, 'basecall_channels')
+    # Collect channels to translate.
+    stage_mode = cp.get(stage, 'stage_mode')
+    basecall_channels = get_config_list(cp, stage_mode, 'basecall_channels')
     basecall_channels.append('N')
 
     tile_dict = {}
@@ -51,7 +52,7 @@ def merge_basecall_bcseq_pd( infiles, outfiles, stage=None, cp=None ):
     # 
     keep_columns = ['cellid', 'lroi_x','lroi_y', 'seq', 'seq_hd' ]  
     dir, base, label, ext = split_path(outfile)
-    outfile = os.path.join(dir, f'{base}.tsv')   
+    outfile = os.path.join(dir, f'{base}_df.tsv')   
 
     dflist = []
     for base in list( tile_dict.keys() ):

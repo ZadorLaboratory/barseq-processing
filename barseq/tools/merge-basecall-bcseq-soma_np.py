@@ -40,11 +40,15 @@ def merge_bcseq_soma_pd(infiles, outfiles, stage=None, cp=None):
         os.makedirs(outdir, exist_ok=True)
         logging.debug(f'made outdir={outdir}')
 
+    # Stage params
+    image_type = cp.get(stage, 'image_type')
+    stage_mode = cp.get(stage, 'stage_mode')
+    basecall_channels = get_config_list(cp, stage_mode, 'basecall_channels')
+    basecall_channels.append('N')
+
     starting_fov_idx = cp.getint(stage, 'starting_fov_idx')
     dummy_cell_num = cp.getint(stage, 'dummy_cell_num')
-    basecall_channels = get_config_list(cp, stage, 'basecall_channels')
-    basecall_channels.append('N')
- 
+
     # gather all per-FOV tile dicts -> tilename: data
     tile_data = {}
     for infile in infiles:
@@ -88,26 +92,29 @@ def merge_bcseq_soma_pd(infiles, outfiles, stage=None, cp=None):
     # Make human-readable TSV.
     # Translate bases.
     # 
-    keep_columns = ['local_cell_id', 'seq', 'seq_hd' ]  
+    keep_columns = ['local_cell_id', 'seq', 'seq_hd']  
     dir, base, label, ext = split_path(outfile)
     of = os.path.join(dir, f'{base}_df.tsv')   
 
     dflist = []
-    for base in tilename_list:
+    for i, tilename in enumerate(tilename_list):
         df = pd.DataFrame()
-        for data_col in list( tile_data[base].keys()):
+        for data_col in list( tile_data[tilename].keys()):
             if data_col in keep_columns:
-                df[data_col] = list( tile_data[base][data_col] )   
+                df[data_col] = list( tile_data[tilename][data_col] )
+                if data_col == 'local_cell_id' :
+                    df['cell_id'] = df['local_cell_id'] + ( i * starting_fov_idx * dummy_cell_num )
+                    logging.debug(f'handling cell_id assignment for {tilename}')
                 if data_col == 'seq' or data_col == 'seq_hd':
                     seq_bases = []
-                    for ar in tile_data[base][data_col]:
+                    for ar in tile_data[tilename][data_col]:
                         base_list = list(ar)
                         seq_bases.append( ''.join( [ basecall_channels[ y - 1 ] for y in base_list ] ))
                     df[f'{data_col}_sequence'] = seq_bases
                     df = df.drop([data_col], axis=1)
             else:
                 logging.debug(f'ignoring non-keep data column {data_col}')
-        df['tilename'] = base        
+        df['tilename'] = tilename        
         dflist.append(df)
     outdf = merge_dfs(dflist)
     outdf = fix_barseq_column_types(outdf)

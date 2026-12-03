@@ -40,9 +40,11 @@ def basecall_soma_bcseq_ski(infiles, outfiles, template=None, stage=None, cp=Non
         os.makedirs(outdir, exist_ok=True)
         logging.debug(f'made outdir={outdir}')
 
+    # Stage params
     image_type = cp.get(stage, 'image_type')
+    stage_mode = cp.get(stage, 'stage_mode')
     channel_names = get_config_list(cp, image_type, 'channels')
-    basecall_channels = get_config_list(cp, stage, 'basecall_channels')
+    basecall_channels = get_config_list(cp, stage_mode, 'basecall_channels')
     ch_idx = channel_names_index_map(basecall_channels, channel_names)
     num_c = len(ch_idx)
     hd_thresh = float(cp.get(stage, 'hd_thresh', fallback='0.85'))

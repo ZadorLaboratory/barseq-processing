@@ -167,8 +167,6 @@ def transform_cellid_np(infiles, outfiles, stage=None, cp=None):
     logging.info(f'Done.')
 
 
-
-
 if __name__ == '__main__':
     FORMAT='%(asctime)s (UTC) [ %(levelname)s ] %(filename)s:%(lineno)d %(name)s.%(funcName)s(): %(message)s'
     logging.basicConfig(format=FORMAT)
