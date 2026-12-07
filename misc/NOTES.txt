@@ -1,15 +1,61 @@
-
 DESIGN
+
+CONFIGURATION
+All the code is driven by configuration file. 
+
+WORKFLOW MANAGER
+The workflow manager handles the flow of processing from stage to stage. As it processes the pipeline stages in the 
+order specified, it always performs these tasks:
+
+-- Scans input folder from instage, matching against the file_regex for that stage.
+-- Scans the existing output folder for the current stage, matching stagedi, file_regex, and extension.
+-- Builds the map from those matching input files to output files, given the:
+   -- maptype
+   -- arity
+   -- label and extension 
+   -- strip_base
+   If the specified output for an input already exists, it is omitted from the processing.
+   The input-output map is grouped according to chunk_size and n_chunks paramters. 
+
+-- Determines if the tool can be run in the current Conda environment or needs another. 
+-- Builds the command line for each set of inputs and outputs, grouped together accordingly. 
+
+
+PIPELINE STAGES
+Each pipeline stage has a configuration section in the config. The names are arbitrary, but are referred 
+to by the top-level [stages] section, which determines their order. 
+
+
+
+TOOL SCRIPTS
+
+Tool scripts are added in the /tools sub-package of the main barseq library directory.
+Tool scripts sp
+
 
 
 
 CONVENTIONS
 
-
-
 <label>_id
 <label>_idx
 IDs start with 1, IDX (indexes) start with 0. 
+
+This implementation uses Python joblib files as the between-stage data format for the late parts of the pipeline. Several
+of the tool scripts also emit one or more  
+
+There are <stage>-dummy stage sections in the configuration.  
+
+GOTCHAS
+
+The Python ConfigParser configuration handling only provides the concepts of sections, keys, and values. And it provides an
+interpolation mechanism with the [DEFAULT] section. Any key appearing int the default will be returned for any other
+section if that key does not explicitly appear in that section. 
+
+Cellpose assigns cell_ids to all regions of an image. It uses 0 to signify "outside of any cell". So even though IDs start with 1, 
+there are still cell_id = 0 in the data. 
+
+
 
 
 INSTALLATION
@@ -17,6 +63,11 @@ https://stackoverflow.com/questions/76722680/what-is-the-best-way-to-combine-con
 
 
 CUSTOMIZATION
+
+
+
+
+
 
 
 

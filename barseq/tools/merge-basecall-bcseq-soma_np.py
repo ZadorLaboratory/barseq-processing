@@ -60,12 +60,13 @@ def merge_bcseq_soma_pd(infiles, outfiles, stage=None, cp=None):
 
     tilename_list = nsort(list(tile_data.keys()))
     logging.debug(f'tilename_list = {tilename_list}')
-    ids, seq, sig, score, seq_hd, sig_hd, score_hd = [], [], [], [], [], [], []
+    ids, seq, sig, score, seq_hd, sig_hd, score_hd, slice_id = [], [], [], [], [], [], [], []
     for i, tilename in enumerate(tilename_list):
         data = tile_data[tilename]
         logging.debug(f'tilename = {tilename} keys={data.keys()}')
         local = np.asarray(data['local_cell_id'], dtype=np.int64)
-        if len(local) == 0:
+        data_len = len(local)
+        if data_len == 0:
             continue
         ids.append(local + i * starting_fov_idx * dummy_cell_num)
         seq.append(data['seq'])
@@ -74,6 +75,8 @@ def merge_bcseq_soma_pd(infiles, outfiles, stage=None, cp=None):
         seq_hd.append(data['seq_hd'])
         sig_hd.append(data['sig_hd'])
         score_hd.append(data['score_hd'])
+        slice_ids = np.full( data_len, i + 1  )
+        slice_id.append( slice_ids) 
 
     out = {
         'cell_id': _concat(ids),
@@ -83,16 +86,20 @@ def merge_bcseq_soma_pd(infiles, outfiles, stage=None, cp=None):
         'seq_hd': _concat(seq_hd),
         'sig_hd': _concat(sig_hd),
         'score_hd': _concat(score_hd),
+        'slice_id': _concat(slice_id),
         'fov_names': tilename_list,
     }
     n = 0 if out['cell_id'] is None else len(out['cell_id'])
-    logging.info(f'merged soma-bc: {n} cells across {len(tilename_list)} tiles. writing {outfile}')
+    
+    dir, base, label, ext = split_path(outfile)
+    of = os.path.join(outdir, f{base}.joblib)
+    logging.info(f'merged soma-bc: {n} cells across {len(tilename_list)} tiles. writing {of}')
     joblib.dump(out, outfile)
 
     # Make human-readable TSV.
     # Translate bases.
     # 
-    keep_columns = ['local_cell_id', 'seq', 'seq_hd']  
+    keep_columns = ['local_cell_id', 'seq', 'seq_hd', 'slice_id']  
     dir, base, label, ext = split_path(outfile)
     of = os.path.join(dir, f'{base}_df.tsv')   
 
@@ -114,12 +121,13 @@ def merge_bcseq_soma_pd(infiles, outfiles, stage=None, cp=None):
                     df = df.drop([data_col], axis=1)
             else:
                 logging.debug(f'ignoring non-keep data column {data_col}')
-        df['tilename'] = tilename        
+        df['tilename'] = tilename
+        df['slice_id'] = i + 1        
         dflist.append(df)
     outdf = merge_dfs(dflist)
     outdf = fix_barseq_column_types(outdf)
     logging.info(f'writing basecall-soma-bcseq TSV: {of}')
-    outdf.to_csv(of, sep='\t')        
+    outdf.to_csv(outfile, sep='\t')        
     logging.info('Done.')
 
 

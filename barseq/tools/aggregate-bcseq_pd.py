@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 #
-# Aggregate geneseq data and create expression matrix. 
+# Aggregate bseq data and create matrix/table. 
 # 
 import argparse
 import joblib
@@ -27,10 +27,9 @@ def aggregate_py(infiles, outfiles, stage=None, cp=None):
     #         rolonies-bcseq.joblib
     #
     #   outputs:
-    #         matrix_bcseq.tsv
     #         matrix_bcseq.joblib
+    #         matrix_bcseq.tsv
     #
-    #   We  move to joblibs being secondary outputs...
     #
 
     if cp is None:
@@ -63,18 +62,15 @@ def aggregate_py(infiles, outfiles, stage=None, cp=None):
     # cellids are already globally unique, even across slices
     # so we don't need to subdivide.
     #
-    # sdf = df[  df['slice_id'] == slice_id].reset_index() 
     sdf = df.drop(['pos40x_x','pos40x_y', 'slice_id'], axis=1 )
-    # gbdf = sdf.groupby( [ 'cell_id','sequence'], observed=True).size().reset_index(name='count')
     expmat = sdf.groupby( [ 'cell_id','sequence'], observed=True).size().reset_index(name='count')
-    #expmat = gbdf.pivot(index='cell_id', columns='sequence',values='count') 
-    #expmat.fillna(0.0, inplace=True) 
-    #expmat = expmat.astype(int)
-    logging.info('Writing out to {outfile}...')
-    expmat.to_csv(outfile, sep='\t')
 
     dir, base, label, ext = split_path(outfile)
     outfile = os.path.join(outdir, f'{base}.joblib')
+    of = os.path.join(outdir, f'{base}_df.tsv')
+    logging.info('Writing out to {outfile}...')
+    expmat.to_csv(outfile, sep='\t')
+
     matrix_out = {}
     matrix_out['expmat'] =  expmat.to_numpy()
     # matrix_out['genes'] =  list(expmat.columns)

@@ -10,6 +10,7 @@ from natsort import natsorted as nsort
 
 from barseq.core import *
 from barseq.utils import *
+from barseq.imageutils import * 
 
 cp = ConfigParser()
 

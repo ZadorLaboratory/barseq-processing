@@ -51,8 +51,7 @@ def merge_basecall_bcseq_pd( infiles, outfiles, stage=None, cp=None ):
     # Translate bases.
     # 
     keep_columns = ['cellid', 'lroi_x','lroi_y', 'seq', 'seq_hd' ]  
-    dir, base, label, ext = split_path(outfile)
-    outfile = os.path.join(dir, f'{base}_df.tsv')   
+    dir, base, label, ext = split_path(outfile)  
 
     dflist = []
     for base in list( tile_dict.keys() ):
@@ -73,6 +72,7 @@ def merge_basecall_bcseq_pd( infiles, outfiles, stage=None, cp=None ):
     logging.info(f'writing basecall-bcseq TSV: {outfile}')
     df.to_csv(outfile, sep='\t')
     logging.info(f'Done.')
+
 
 
 if __name__ == '__main__':

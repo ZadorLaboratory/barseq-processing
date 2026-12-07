@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 #
-# Aggregate geneseq data and create expression matrix. 
+# Aggregate hyb data and create expression matrix. 
 # 
 import argparse
 import joblib

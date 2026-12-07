@@ -535,17 +535,24 @@ def make_pos_id_map( tilename_list, image_regex, position_group):
     return pos_id_map
 
 
-def make_dict_dataframe(data_dict):
-    '''
-  
+def make_dict_dataframe(data_dict, keep_columns = None  ):
+    ''' 
+    keep_columns = ['cellid', 'lroi_x','lroi_y', 'seq', 'seq_hd' ]  
+    
+    
     '''
     outdf = pd.DataFrame()
     for col in list(data_dict.keys()):
-        cser = pd.Series(data_dict[col])
-        outdf[col] = cser
+        try:
+            cser = pd.Series(data_dict[col])
+            outdf[col] = cser
+        except ValueError:
+            logging.debug(f'column {col} not convertable to Series.')
+    if keep_columns is not None:
+        logging.debug(f'only keeping specified columns: {keep_columns}')
+        outdf = outdf[ keep_columns ]
     outdf.reset_index(inplace=True, drop=True)
     return outdf
-
 
 
 def make_tiledict_dataframe(tile_dict, exclude=[]):
