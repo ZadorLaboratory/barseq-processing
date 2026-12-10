@@ -41,10 +41,6 @@ def merge_basecall_geneseq_pd( infiles, outfiles, stage=None, cp=None ):
         (subdir, base, current_label, current_ext) = parse_rpath(infile)
         logging.info(f'handling {infile} base={base}') 
         basecalls = joblib.load(infile)
-        # df=pd.read_csv(infile, header=0)
-        #lroi_x = list(df.m2)
-        #lroi_y = list(df.m1)
-        #gene_id = list(df.j)
         lroi_x = basecalls['lroi_x']
         lroi_y = basecalls['lroi_y']
         gene_id = basecalls['gene_id']

@@ -26,23 +26,26 @@ Each pipeline stage has a configuration section in the config. The names are arb
 to by the top-level [stages] section, which determines their order. 
 
 
-
 TOOL SCRIPTS
-
 Tool scripts are added in the /tools sub-package of the main barseq library directory.
 Tool scripts sp
 
 
+CONVENTIONS/PRINCIPLES
 
+Where possible, use generic multi-mode capable scripts. E.g. denoise, preprocess, merge-slice, filter-matrix.  
 
-CONVENTIONS
+Push processing as early as possible during data assembly. E.g. when we basecall tiles, we can
+already have the cell segmentation complete, so assign local_cell_id at that step.
+
 
 <label>_id
 <label>_idx
 IDs start with 1, IDX (indexes) start with 0. 
 
 This implementation uses Python joblib files as the between-stage data format for the late parts of the pipeline. Several
-of the tool scripts also emit one or more  
+of the tool scripts also emit one or more TSVs for easier human-readable formats. Final outputs intended for further
+analysis are typically TSV-formatted Pandas dataframes for tables.   
 
 There are <stage>-dummy stage sections in the configuration.  
 
@@ -55,7 +58,10 @@ section if that key does not explicitly appear in that section.
 Cellpose assigns cell_ids to all regions of an image. It uses 0 to signify "outside of any cell". So even though IDs start with 1, 
 there are still cell_id = 0 in the data. 
 
-
+In several places (stitching, slice merging) the base name for a file that represents an entire position
+is left as original (e.g. MAX_Pos3_000_000) even though the row and column no longer apply. Slices are distinguished by 
+the label (e.g. MAX_Pos3_000_000.basecalls_slice_hyb, MAX_Pos1_000_000.stitched.tif  ). The label allows later
+pattern-matching to only select slice files, even if mixed with per-tile files.  
 
 
 INSTALLATION

@@ -31,8 +31,7 @@ def basecall_bardensr( infiles, outfiles, stage=None, cp=None):
     take in infiles of same tile through multiple cycles, 
     create imagestack, 
     load codebook, 
-    run bardensr, 
-    output evidence tensor dataframe to <outdir>/<mode>/<prefix>.brdnsr.tsv   
+    run bardensr,   
     arity is single. 
     '''
     if cp is None:

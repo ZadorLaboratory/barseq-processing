@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 #
-# Merge per-FOV soma barcodes (basecall-soma-bcseq output) and assign GLOBAL cell ids.
+# Merge per-FOV soma barcodes (basecall-soma-bcseq output)
 #
 # The global id must match aggregate-data exactly:
 #   id = local_cellid + i * starting_fov_idx * dummy_cell_num
@@ -20,13 +20,6 @@ from natsort import natsorted as nsort
 
 from barseq.utils import *
 from barseq.imageutils import *
-
-def _concat(arrs):
-    arrs = [a for a in arrs if a is not None and len(a) > 0]
-    if not arrs:
-        return None
-    return np.concatenate(arrs, axis=0)
-
 
 def merge_bcseq_soma_pd(infiles, outfiles, stage=None, cp=None):
     if cp is None:

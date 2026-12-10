@@ -1,0 +1,94 @@
+#!/usr/bin/env python
+#
+# Merge per-FOV soma barcodes (basecall-soma-bcseq output)
+#
+#
+import argparse
+import joblib
+import logging
+import os
+import sys
+import datetime as dt
+from configparser import ConfigParser
+
+import numpy as np
+from natsort import natsorted as nsort
+
+from barseq.utils import *
+from barseq.imageutils import *
+
+def _concat(arrs):
+    arrs = [a for a in arrs if a is not None and len(a) > 0]
+    if not arrs:
+        return None
+    return np.concatenate(arrs, axis=0)
+
+
+def merge_bcseq_soma_pd(infiles, outfiles, stage=None, cp=None):
+    if cp is None:
+        cp = get_default_config()
+    if stage is None:
+        stage = 'merge-basecall-soma-bcseq'
+
+    outfile = outfiles[0]
+    (outdir, file) = os.path.split(outfile)
+    if not os.path.exists(outdir):
+        os.makedirs(outdir, exist_ok=True)
+        logging.debug(f'made outdir={outdir}')
+
+    # Stage params
+    image_type = cp.get(stage, 'image_type')
+    stage_mode = cp.get(stage, 'stage_mode')
+    basecall_channels = get_config_list(cp, stage_mode, 'basecall_channels')
+    basecall_channels.append('N')
+
+    tile_dict = {}
+    for infile in infiles:
+        (subdir, base, current_label, current_ext) = parse_rpath(infile)
+        logging.info(f'handling {infile} base={base}') 
+        data = joblib.load(infile)
+        tile_dict[base] = tile_data
+
+    logging.debug(f'Merged {len(infiles)}.')
+    logging.info(f'Writing merged data to joblib: {outfile} ')
+    joblib.dump(tile_dict, outfile)
+
+    outdf = make_tiledict_dataframe(tile_dict)
+    dir, base, label, ext = split_path(outfile)
+    outfile = os.path.join(dir, f'{base}.tsv')
+    logging.info(f'Writing merged data to TSV: {outfile} ')
+    outdf.to_csv(outfile, sep='\t')
+    logging.info(f'Done.')
+
+
+
+if __name__ == '__main__':
+    FORMAT='%(asctime)s (UTC) [ %(levelname)s ] %(filename)s:%(lineno)d %(name)s.%(funcName)s(): %(message)s'
+    logging.basicConfig(format=FORMAT)
+    logging.getLogger().setLevel(logging.WARN)
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument('-d', '--debug', action="store_true", dest='debug', help='debug logging')
+    parser.add_argument('-v', '--verbose', action="store_true", dest='verbose', help='verbose logging')
+    parser.add_argument('-c', '--config', metavar='config', required=False,
+                        default=os.path.expanduser('~/git/barseq-processing/etc/barseq.conf'),
+                        type=str, help='config file.')
+    parser.add_argument('-s', '--stage', metavar='stage', default=None, type=str,
+                        help='label for this stage config')
+    parser.add_argument('-i', '--infiles', metavar='infiles', nargs="+", type=str,
+                        help='Per-FOV soma-bc joblib files.')
+    parser.add_argument('-o', '--outfiles', metavar='outfiles', default=None, nargs="+", type=str,
+                        help='Output file.')
+    args = parser.parse_args()
+
+    if args.debug:
+        logging.getLogger().setLevel(logging.DEBUG)
+    if args.verbose:
+        logging.getLogger().setLevel(logging.INFO)
+
+    cp = ConfigParser()
+    cp.read(args.config)
+
+    merge_bcseq_soma_pd(infiles=args.infiles, outfiles=args.outfiles, stage=args.stage, cp=cp)
+    (outdir, fname) = os.path.split(args.outfiles[0])
+    logging.info(f'done processing output to {outdir}')

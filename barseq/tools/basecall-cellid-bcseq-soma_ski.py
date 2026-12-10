@@ -4,14 +4,15 @@
 #
 # Faithful port of MATLAB basecall_somas_xt.m -> mmbasecallcells_xt.m. Two methods
 # per cell, both over the cell's pixels in the registered bc image stack:
-#   method 1 (seq/sig/score): mean signal over ALL soma pixels per cycle,
+#   method 1 (seq/sig/score):  mean signal over ALL soma pixels per cycle,
 #   method 2 (seq_hd/...):     mean over HIGH-QUALITY pixels only (per-pixel quality
 #                              = max/L2 over channels; keep pixels whose 3rd-lowest
 #                              cross-cycle quality > hd_thresh; require > hd_count).
 # basecall = argmax over channels (1-4 = G,T,A,C; 5 = no call for method 2).
 #
-# The per-tile UNDILATED cellpose mask (segment output, cp_mask_cyto3.tif) arrives as
-# --template; the bc cycle stack as --infiles. Output (joblib, one per FOV) is keyed
+# Infiles: The per-tile UNDILATED cellpose mask (segment output, cp_mask_cyto3.tif) arrives as
+# Template:  the bc cycle stack as --infiles. 
+# Output (joblib, one per FOV) is keyed
 # by tile basename with LOCAL cell labels; merge-soma-bcseq applies the global offset.
 #
 import argparse
@@ -126,7 +127,7 @@ def basecall_soma_bcseq_ski(infiles, outfiles, template=None, stage=None, cp=Non
     seq_hd_data = seq2.astype(np.int8)
     score_hd_data = score2
 
-    out = { 
+    joblib_out = { 
         'local_cell_id': cellid_data,     # LOCAL labels; merge applies fov offset
         'seq': seq_data,
         'sig': sig1,
@@ -135,34 +136,10 @@ def basecall_soma_bcseq_ski(infiles, outfiles, template=None, stage=None, cp=Non
         'sig_hd': sig2,
         'score_hd': score_hd_data,
     }
+
     logging.info(f'{base}: {n_cells} cells soma-basecalled. writing {outfile}')
-    joblib.dump(out, outfile)
+    joblib.dump(joblib_out, outfile)
 
-
-    # Make human-readable TSV. 
-    dir, base, label, ext = split_path(outfile)
-    of = os.path.join(dir, f'{base}.{label}_df.tsv')   
-
-    df = pd.DataFrame()
-    df['local_cell_id'] = list(cellid_data)
-
-    seq_bases = []
-    for ar in seq_data:
-        base_list = list(ar)
-        seq_bases.append( ''.join( [ basecall_channels[ y - 1 ] for y in base_list ] )            )
-    df['sequence'] = seq_bases
-
-    # Allow uncalled bases to appear in sequence_hd
-    basecall_channels.append('N')
-    seq_hd_bases = []
-    for ar in seq_hd_data:
-        base_list = list(ar)
-        seq_hd_bases.append( ''.join( [ basecall_channels[ y - 1 ] for y in base_list ] )            )
-    df['sequence_hd'] = seq_hd_bases
-
-    logging.info(f'{base}: {n_cells} cells soma-basecalled. writing {of}')
-    df.to_csv(of, sep='\t')
-    logging.info('Done.')
 
 
 
