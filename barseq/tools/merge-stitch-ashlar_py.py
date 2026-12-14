@@ -37,8 +37,11 @@ def merge_stitch_ashlar_pd( infiles, outfiles, stage=None, cp=None ):
     #  
     outfile = outfiles[0]
     (outdir, file) = os.path.split(outfile)
-    outfile = os.path.join( outdir, 'tforms_original.joblib' )
-    
+
+    dir, base, label, ext = split_path(outfile)
+    original_path = os.path.join(outdir, 'tforms_original.joblib')
+    rescaled_path = os.path.join(outdir, 'tforms_rescaled0p5.joblib')
+
     if not os.path.exists(outdir):
         os.makedirs(outdir, exist_ok=True)
         logging.debug(f'made outdir={outdir}')
@@ -69,8 +72,8 @@ def merge_stitch_ashlar_pd( infiles, outfiles, stage=None, cp=None ):
         Texp[f'Pos{i+1}']=Tfull
         Tfull={}
     logging.debug(f'Aggregated {len(infiles)} Ashlar positions...')
-    logging.info(f'Writing full aggregated output to {outfile}')
-    joblib.dump(Texp, outfile)
+    logging.info(f'Writing full aggregated output to {original_path}')
+    joblib.dump(Texp, original_path)
 
     # Also do rescaling on all data and write to tforms_rescaled
     # tforms_rescaled.joblib
@@ -84,9 +87,9 @@ def merge_stitch_ashlar_pd( infiles, outfiles, stage=None, cp=None ):
                                                        Texp[position_id][tilename]['position'][1] * transform_rescale_factor
                                                      ]
     
-    outfile = os.path.join( outdir, f'tforms_rescaled{trf_string}.joblib' )
-    logging.info(f'Writing full aggregated and rescaled output to {outfile}')    
-    joblib.dump(Texp, outfile)
+    rescaled_path = os.path.join( outdir, f'tforms_rescaled{trf_string}.joblib' )
+    logging.info(f'Writing full aggregated and rescaled output to {rescaled_path}')    
+    joblib.dump(Texp, rescaled_path)
 
     # Possibly deal with RGB files later
     
@@ -102,17 +105,11 @@ def merge_stitch_ashlar_pd( infiles, outfiles, stage=None, cp=None ):
                                                     translation= [Texp[pos_id][tilename]["ref_pos"][0], 
                                                                   Texp[pos_id][tilename]["ref_pos"][1]]
                                                     ) 
-            #outfile = os.path.join( outdir, f'{base}.global_tform_{trf_string}.joblib' )
-            #logging.info(f'Writing global_tform to {outfile}')    
-            #joblib.dump(tform, outfile )
             Tfinal[tilename] = tform
     
-        #outfile = os.path.join( outdir, f'{base}.global_tform_{trf_string}.joblib' )
-        #logging.info(f'Writing global_tform to {outfile}')
-        # Switch to marking by position eventually.    
-        # joblib.dump(Tfinal, os.path.join(outdir, f'{pos_id}.tforms_final.joblib'))
-        joblib.dump(Tfinal, os.path.join(outdir, f'tforms_final.joblib'))
+        joblib.dump(Tfinal, outfile)
         logging.info(f'Done.')
+
 
 if __name__ == '__main__':
     FORMAT='%(asctime)s (UTC) [ %(levelname)s ] %(filename)s:%(lineno)d %(name)s.%(funcName)s(): %(message)s'

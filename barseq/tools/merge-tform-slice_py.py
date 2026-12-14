@@ -9,7 +9,10 @@
 #
 # Assumes all data in input joblib goes into tile-indexed dict. 
 # 
+# If transforms have been given as a template, and x and y columns are
+# present, apply the transform to create new columns. 
 #  
+
 import argparse
 import joblib
 import logging
@@ -26,12 +29,12 @@ from barseq.core import *
 from barseq.utils import *
 from barseq.imageutils import *
 
-def merge_slice_py( infiles, outfiles, stage=None, cp=None ):
+def merge_slice_py( infiles, outfiles, template=None, stage=None, cp=None ):
     
     if cp is None:
         cp = get_default_config()
     if stage is None:
-        stage = 'merge-slice-basecall-hyb'
+        stage = 'merge-tform-slice-hyb'
 
     # We know arity is single, so we can grab the single outfile
     #  
@@ -47,27 +50,33 @@ def merge_slice_py( infiles, outfiles, stage=None, cp=None ):
     position_group = cp.getint('barseq', 'position_group')
     column_group = cp.getint('barseq', 'column_group')
     row_group = cp.getint('barseq', 'row_group')
-    
-    
-    #
+
+    tforms_final = None
+    if template is not None:
+        tforms_final = joblib.load(template)
+        logging.debug(f'Loaded tforms_final for {len(tforms_final)} tiles.')
+    else:
+        logging.debug(f'No template given.')
+
     tile_dict = {}
     for infile in infiles:
         (subdir, base, current_label, current_ext) = parse_rpath(infile)
         logging.info(f'handling {infile} base={base}')
-        gho = joblib.load(infile)
-        tile_dict[base] = gho
+        data = joblib.load(infile)
+        if tforms_final is not None:
+            tform=tforms_final[base]
+            try:        
+                [x,y]=apply_transform(tform, data['lroi_y'],data['lroi_x']) 
+                data['lroi10x_x']=x
+                data['lroi10x_y']=y
+            except KeyError as ke:
+                logging.debug('No lroi_x/y keys. bcseq-soma?')        
+        tile_dict[base] = data
 
-
-    logging.debug(f'Merged {len(infiles)} hyb to {outfile} ')
+    logging.debug(f'Merged {len(infiles)} to {outfile} ')
     joblib.dump(tile_dict, outfile)
-
-    #outdf = make_tiledict_dataframe(tile_dict)
-    #dir, base, label, ext = split_path(outfile)
-    #outfile = os.path.join(dir, f'{base}.tsv')
-    #logging.info(f'Writing merged data to TSV: {outfile} ')
-    #outdf.to_csv(outfile, sep='\t')
-
     logging.info(f'Done.')
+
 
 if __name__ == '__main__':
     FORMAT='%(asctime)s (UTC) [ %(levelname)s ] %(filename)s:%(lineno)d %(name)s.%(funcName)s(): %(message)s'
@@ -98,7 +107,14 @@ if __name__ == '__main__':
                     default=None, 
                     type=str, 
                     help='label for this stage config')
-    
+
+    parser.add_argument('-t', '--template', 
+                    metavar='template', 
+                    default=None, 
+                    required=False,
+                    type=str, 
+                    help='tform_final template')
+
     parser.add_argument('-i','--infiles',
                         metavar='infiles',
                         nargs ="+",
@@ -130,6 +146,7 @@ if __name__ == '__main__':
 
     merge_slice_py( infiles=args.infiles, 
                        outfiles=args.outfiles,
+                       template=args.template, 
                        stage=args.stage,  
                        cp=cp )
     (outdir, fname) = os.path.split(args.outfiles[0])

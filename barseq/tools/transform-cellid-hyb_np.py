@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 #
-# Apply transforms and assign cellids
+# Apply transforms and assign global cellids
 # 
 # 
 import argparse
