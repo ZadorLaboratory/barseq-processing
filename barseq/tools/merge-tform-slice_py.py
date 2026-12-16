@@ -46,10 +46,6 @@ def merge_slice_py( infiles, outfiles, template=None, stage=None, cp=None ):
 
     # Get parameters
     logging.info(f'handling stage={stage} to outdir={outdir}')
-    image_regex = cp.get('experiment', 'position_regex')
-    position_group = cp.getint('barseq', 'position_group')
-    column_group = cp.getint('barseq', 'column_group')
-    row_group = cp.getint('barseq', 'row_group')
 
     tforms_final = None
     if template is not None:

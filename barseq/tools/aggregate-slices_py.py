@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 #
-# Aggregate bseq data and create matrix/table. 
+# Aggregates slice files. Assigns global cell_id
+# Indexes by slice-level tilename
+# Assign slice_id
 # 
 import argparse
 import joblib
@@ -19,29 +21,17 @@ from natsort import natsorted as nsort
 from barseq.utils import *
 from barseq.imageutils import *
 
-def aggregate_py(infiles, outfiles, stage=None, cp=None):
-    #   cycleset map 
-    #         arity=single
-    #         so inputs will be (flat list of all files from first cycle)
-    #   inputs:  
-    #         rolonies-bcseq.joblib
-    #
-    #   outputs:
-    #         matrix_bcseq.joblib
-    #         matrix_bcseq.tsv
-    #
-    #
+def aggregate_slices_py(infiles, outfiles, template=None, stage=None, cp=None):
 
     if cp is None:
         cp = get_default_config()
 
     if stage is None:
-        stage = 'aggregate-bcseq'
+        stage = 'aggregate-slices-hyb'
 
-    logging.info(f'infiles={infiles} outfiles={outfiles} stage={stage}')
+    logging.info(f'infiles={infiles} outfiles={outfiles} template={template} stage={stage}')
 
-    # We know infiles are single, so grab first
-    infile = infiles[0]
+    # Infiles will be all slices, one file per slice. 
 
     # We know arity is single, so we can grab the outfile 
     outfile = outfiles[0]
@@ -52,33 +42,75 @@ def aggregate_py(infiles, outfiles, stage=None, cp=None):
 
     # Get parameters
     logging.info(f'handling stage={stage} to outdir={outdir}')
-    # resource_dir = os.path.abspath(os.path.expanduser( cp.get('barseq','resource_dir')))
+    resource_dir = os.path.abspath(os.path.expanduser( cp.get('barseq','resource_dir')))
+    image_regex = cp.get('experiment', 'position_regex')
+    position_group = cp.getint('barseq', 'position_group')
+    column_group = cp.getint('barseq', 'column_group')
+    row_group = cp.getint('barseq', 'row_group')
+    starting_fov_idx = cp.getint(stage, 'starting_fov_idx')
+    dummy_cell_num = cp.getint(stage, 'dummy_cell_num')
+    starting_slice_idx = cp.getint(stage, 'starting_slice_idx')
 
-    rolonies=joblib.load(infile)
-    df = make_dict_dataframe(rolonies)    
-    #slice_ids = natsort( list( df['slice_id'].unique()) )
-    # for slice_id in slice_ids:
-    #
-    # cellids are already globally unique, even across slices
-    # so we don't need to subdivide.
-    #
-    sdf = df.drop(['pos40x_x','pos40x_y', 'slice_id'], axis=1 )
-    expmat = sdf.groupby( [ 'cell_id','sequence'], observed=True).size().reset_index(name='count')
+    # Load template to get canonical list of tilenames
+    segmentation = joblib.load(template)
+    tilename_list = nsort( list(segmentation.keys() ))
 
+    # Load input data from first position 
+    data = joblib.load(infiles[0])
+
+    # Build empty slice-oriented dict, using first tile data as example. 
+    # Abstracted to work with all modalities and columns.   
+    slice_dict = {}
+    samp_tile = list( data.keys() )[0]
+    samp_data = data[samp_tile]
+    samp_keys = list( samp_data.keys()) 
+    samp_keys.append( 'cell_id')
+    samp_keys.append( 'slice_id')
+
+    # Handle (global) cell_id and slice_id assignment 
+    pos_idx_map = make_pos_idx_map(tilename_list, image_regex, position_group)
+    n_slices =  len( set ( list( pos_idx_map.values() ) ) ) 
+
+    # Initialize empty lists for all tiles per slice. 
+    for i in range(0, n_slices):
+        slice_dict[i] = {}
+        for k in samp_keys:
+            slice_dict[i][k] = []
+
+    for infile in infiles:
+        data = joblib.load(infile)
+        logging.debug(f'handling infile = {infile}')
+
+        for i, tilename in enumerate(tilename_list): 
+            logging.debug(f'handling {tilename} idx={i}')
+            pos_idx = pos_idx_map[tilename]
+            logging.debug(f'pos_idx = {pos_idx} for tilename {tilename}')
+            pos_id = pos_idx + starting_slice_idx
+            tiledata = data[tilename]
+            n = len(tiledata['local_cell_id'])
+            cellid_global = tiledata['local_cell_id'] + i * starting_fov_idx * dummy_cell_num
+            tiledata['cell_id'] = cellid_global
+            tiledata['slice_id'] = np.full(n, pos_id )
+            for k in list( tiledata.keys()): 
+                slice_dict[pos_idx][k].append( tiledata[k] )
+
+    slice_out = {}
+    for slice_idx in list(slice_dict.keys()):
+        slice_out[slice_idx] = {}
+        for k in slice_dict[slice_idx].keys():
+            slice_out[slice_idx][k] = np.concatenate( slice_dict[slice_idx][k] )
+  
+    logging.info(f'Writing output to {outfile}')
+    joblib.dump(slice_out, outfile)
+
+    outdf = make_tiledict_dataframe(slice_out)
     dir, base, label, ext = split_path(outfile)
-    outfile = os.path.join(outdir, f'{base}.joblib')
-    of = os.path.join(outdir, f'{base}_df.tsv')
-    logging.info('Writing out to {outfile}...')
-    expmat.to_csv(outfile, sep='\t')
+    outfile = os.path.join(dir, f'{base}_df.tsv')
+    logging.info(f'Writing data to TSV: {outfile} ')
+    outdf.to_csv(outfile, sep='\t')
 
-    matrix_out = {}
-    matrix_out['expmat'] =  expmat.to_numpy()
-    # matrix_out['genes'] =  list(expmat.columns)
-    matrix_out['cell_id'] = list(expmat.index)
-
-    logging.info(f'Writing data to joblib: {outfile} ')
-    joblib.dump( matrix_out, outfile,)
     logging.info(f'Done.')
+   
 
 
 if __name__ == '__main__':
@@ -147,9 +179,9 @@ if __name__ == '__main__':
           
     datestr = dt.datetime.now().strftime("%Y%m%d%H%M")
 
-    aggregate_py( infiles=args.infiles, 
+    aggregate_slices_py(  infiles=args.infiles, 
                           outfiles=args.outfiles,
+                          template=args.template, 
                           stage=args.stage,  
                           cp=cp )
-    
     logging.info(f'done processing output to {args.outfiles[0]}')
