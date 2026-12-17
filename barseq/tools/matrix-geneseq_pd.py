@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 #
 # Aggregate geneseq data and create expression matrix. 
+# Assign gene names to gene_id
 # 
 import argparse
 import joblib
@@ -19,25 +20,26 @@ from natsort import natsorted as nsort
 from barseq.utils import *
 from barseq.imageutils import *
 
-def aggregate_py(infiles, outfiles, stage=None, cp=None):
+def make_matrix_py(infiles, outfiles, stage=None, cp=None):
     #   cycleset map 
     #         arity=single
     #         so inputs will be (flat list of all files from first cycle)
     #   inputs:  
-    #         rolonies-geneseq.joblib
+    #         merge/hyb/slices_geneseq.joblib 
     #
     #   outputs:
-    #         matrix_geneseq.tsv
-    #         matrix_genseq.joblib
-    #
-    #   We  move to joblibs being secondary outputs...
-    #
+    #         merge/hyb/matrix_geneseq.joblib 
+    #         merge/hyb/matrix_geneseq_df.joblib
+    # 
+
+
+    MATRIX_COLUMNS = ['cell_id','gene']
 
     if cp is None:
         cp = get_default_config()
 
     if stage is None:
-        stage = 'aggregate-geneseq'
+        stage = 'matrix-geneseq'
 
     logging.info(f'infiles={infiles} outfiles={outfiles} stage={stage}')
 
@@ -53,27 +55,23 @@ def aggregate_py(infiles, outfiles, stage=None, cp=None):
 
     # Get parameters
     logging.info(f'handling stage={stage} to outdir={outdir}')
-    # resource_dir = os.path.abspath(os.path.expanduser( cp.get('barseq','resource_dir')))
+    stage_mode = cp.get(stage, 'stage_mode')
+    resource_dir = os.path.abspath(os.path.expanduser( cp.get('barseq','resource_dir')))
+    codebook_file = cp.get(stage_mode ,'codebook_file')
+    codebook = pd.read_csv(os.path.join(resource_dir, codebook_file), sep='\t', index_col=0)
+    
+    codebook_map = codebook['gene'].to_dict()
 
-    rolonies=joblib.load(infile)
-    df = make_dict_dataframe(rolonies)    
-    #slice_ids = natsort( list( df['slice_id'].unique()) )
-    # for slice_id in slice_ids:
-    #
-    # cellids are already globally unique, even across slices
-    # so we don't need to subdivide.
-    #
-    # sdf = df[  df['slice_id'] == slice_id].reset_index() 
-    sdf = df.drop(['pos40x_x','pos40x_y','gene_id', 'slice_id'], axis=1 )
-    gbdf = sdf.groupby( [ 'cell_id','gene'], observed=True).size().reset_index(name='count')
-    expmat = gbdf.pivot(index='cell_id',columns='gene',values='count') 
+    data=joblib.load(infile)
+
+    df = make_slice_dataframe(data)
+    df['gene'] = df['gene_id'].map(codebook_map)
+    fdf = df[ MATRIX_COLUMNS ]
+    gbdf = fdf.groupby( MATRIX_COLUMNS , observed=True).size().reset_index(name='count')
+    expmat = gbdf.pivot(index=MATRIX_COLUMNS[0], columns=MATRIX_COLUMNS[1], values='count') 
     expmat.fillna(0.0, inplace=True) 
     expmat = expmat.astype(int)
-    logging.info('Writing out to {outfile}...')
-    expmat.to_csv(outfile, sep='\t')
 
-    dir, base, label, ext = split_path(outfile)
-    outfile = os.path.join(outdir, f'{base}.joblib')
     matrix_out = {}
     matrix_out['expmat'] =  expmat.to_numpy()
     matrix_out['genes'] =  list(expmat.columns)
@@ -81,11 +79,13 @@ def aggregate_py(infiles, outfiles, stage=None, cp=None):
 
     logging.info(f'Writing data to joblib: {outfile} ')
     joblib.dump( matrix_out, outfile,)
+
+    dir, base, label, ext = split_path(outfile)
+    outfile = os.path.join(outdir, f'{base}_df.tsv')
+    logging.info('Writing out to {outfile}...')
+    expmat.to_csv(outfile, sep='\t')
+
     logging.info(f'Done.')
-
-
-    logging.info(f'Done.')
-
 
 
 if __name__ == '__main__':
@@ -154,7 +154,7 @@ if __name__ == '__main__':
           
     datestr = dt.datetime.now().strftime("%Y%m%d%H%M")
 
-    aggregate_py( infiles=args.infiles, 
+    make_matrix_py(     infiles=args.infiles, 
                           outfiles=args.outfiles,
                           stage=args.stage,  
                           cp=cp )

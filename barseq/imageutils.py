@@ -554,6 +554,41 @@ def make_dict_dataframe(data_dict, keep_columns = None  ):
     outdf.reset_index(inplace=True, drop=True)
     return outdf
 
+def make_slice_dataframe(data_dict, keep_columns = None  ):
+    ''' 
+    Assumes data keyed by slice id.
+    Sets value of slice_id accordingly in final dataframe. 
+
+    {0: {   'lroi_x': array([ 457.,  518.,  520., ..., 3108., 3125., 3146.]),
+            'lroi_y': array([1646. , 3068.5,  731. , ..., 2582. , 1422. ,  822. ]),
+            'gene_id': array([0, 0, 0, ..., 2, 2, 2]),
+            'signal': array([74., 60., 75., ..., 39., 39., 34.]),
+            'local_cell_id': array([0, 0, 0, ..., 0, 0, 0]),
+            'lroi10x_x': array([5736.73265426, 6447.98265426, 5279.23265426, ..., 1302.25000012,
+                    722.25000012,  422.25000012]),
+
+
+
+    '''
+    outdf_list = []
+    for slice_id in list(data_dict.keys()):
+        data = data_dict[slice_id]
+        outdf = pd.DataFrame()
+        for col in list(data.keys()):
+            try:
+                cser = pd.Series(data[col])
+                outdf[col] = cser
+            except ValueError:
+                logging.debug(f'column {col} not convertable to Series.')
+        if keep_columns is not None:
+            logging.debug(f'only keeping specified columns: {keep_columns}')
+            outdf = outdf[ keep_columns ]
+        outdf['slice_id'] = slice_id
+        outdf_list.append(outdf)
+    outdf = pd.concat( outdf_list, ignore_index=True)
+    outdf.reset_index(inplace=True, drop=True)
+    return outdf
+
 
 def make_tiledict_dataframe(tile_dict, exclude=[]):
     '''

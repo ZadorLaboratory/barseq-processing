@@ -127,19 +127,37 @@ def basecall_soma_bcseq_ski(infiles, outfiles, template=None, stage=None, cp=Non
     seq_hd_data = seq2.astype(np.int8)
     score_hd_data = score2
 
+    # Assign basecall sequences as strings. 
+    # basecall character starts at 1. 
+    basecall_dict = {}
+    for i, b in enumerate( basecall_channels ):
+        basecall_dict[i+1] = b
+
+    seq_list = []
+    for seq_array in seq_data.astype(np.int8):
+        sequence = ''.join( [ basecall_dict[x] for x in seq_array ]  ) 
+        seq_list.append(sequence)
+
+    seq_hd_list = []
+    for seq_array in seq_hd_data.astype(np.int8):
+        sequence = ''.join( [ basecall_dict[x] for x in seq_array ]  ) 
+        seq_hd_list.append(sequence)
+
+
     joblib_out = { 
         'local_cell_id': cellid_data,     # LOCAL labels; merge applies fov offset
         'seq': seq_data,
+        'sequence' : np.array(seq_list),
         'sig': sig1,
         'score': score1,
         'seq_hd': seq_hd_data,
+        'sequence_hd' : np.array(seq_hd_list),
         'sig_hd': sig2,
         'score_hd': score_hd_data,
     }
 
     logging.info(f'{base}: {n_cells} cells soma-basecalled. writing {outfile}')
     joblib.dump(joblib_out, outfile)
-
 
 
 

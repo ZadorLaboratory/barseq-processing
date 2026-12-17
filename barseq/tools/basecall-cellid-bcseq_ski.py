@@ -171,10 +171,22 @@ def basecall_cellid_bcseq_ski(infiles, outfiles, template=None, stage=None, cp=N
     #  cols = np.asarray(tile_basecalls['lroi_y'])  # axis-1 (col, x)
     local_cell_id = np.asarray(get_cellid(mask, lroi_x, lroi_y), dtype=np.int64)
 
+    # Assign basecall sequence as string. 
+    # basecall character starts at 1. 
+    basecall_dict = {}
+    for i, b in enumerate( basecall_channels ):
+        basecall_dict[i+1] = b
+
+    slist = []
+    for seq_array in seq.astype(np.int8):
+        sequence = ''.join( [ basecall_dict[x] for x in seq_array ]  ) 
+        slist.append(sequence)
+
     tile_data = {
         'lroi_x': lroi_x,      # row index (axis 0) -- matches aggregate-cellids
         'lroi_y': lroi_y,      # col index (axis 1)
         'seq': seq.astype(np.int8),
+        'sequence' : np.array(slist),
         'score': score,
         'sig': sig,
         'int': intensity,

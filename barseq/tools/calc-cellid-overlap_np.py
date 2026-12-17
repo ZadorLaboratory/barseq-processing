@@ -7,8 +7,6 @@
 #   box_half_width_um = 5
 #   search_radius_um = 200
 #
-# 
-#
 import argparse
 import joblib
 import logging
