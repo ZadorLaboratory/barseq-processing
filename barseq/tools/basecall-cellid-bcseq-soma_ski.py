@@ -128,10 +128,13 @@ def basecall_soma_bcseq_ski(infiles, outfiles, template=None, stage=None, cp=Non
     score_hd_data = score2
 
     # Assign basecall sequences as strings. 
-    # basecall character starts at 1. 
+    # basecall character starts at 1.
+    # Add N for soma calling.  
+    basecall_channels.append('N')
     basecall_dict = {}
     for i, b in enumerate( basecall_channels ):
         basecall_dict[i+1] = b
+
 
     seq_list = []
     for seq_array in seq_data.astype(np.int8):

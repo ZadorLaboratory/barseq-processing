@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 #
 #  Filters previously determined overlapping cell_ids from mode matrix. 
+#  For standard case (hyb/geneseq), input is indexed by cell_id and all columns are genes. 
+#
 #
 import argparse
 import joblib
@@ -20,13 +22,17 @@ from scipy.spatial import cKDTree
 from barseq.utils import *
 from barseq.imageutils import *
 
-
-def filter_cellid_np(infiles, outfiles, stage=None, cp=None):
+def filter_cellid_np(infiles, outfiles, template=None, stage=None, cp=None):
     if cp is None:
         cp = get_default_config()
-    if stage is None:
-        stage = 'filter-matrix-geneseq'
 
+    if stage is None:
+        stage = 'filter-matrix-hyb'
+
+    # We know infiles are single, so grab first
+    infile = infiles[0]    
+
+    # We know arity is single, so we can grab the outfile 
     outfile = outfiles[0]
     (outdir, file) = os.path.split(outfile)
     dirpath, base, label, ext = split_path(outfile)
@@ -35,23 +41,16 @@ def filter_cellid_np(infiles, outfiles, stage=None, cp=None):
         logging.debug(f'made outdir={outdir}')
 
     # get parameters
-    stage_mode = cp.get(stage,'stage_mode')
+    stage_mode = cp.get(stage, 'stage_mode')
 
-    # gather inputs. 
-    input_map = { 
-            'filter': 'filtered_cellids.joblib',
-            'matrix': f'matrix_{stage_mode}.joblib',
-                }
-                 
-    (filter_file, matrix_file ) = select_input_files(infiles, input_map)
-    matrix = joblib.load(matrix_file)
-    matrix_df = pd.DataFrame(data=matrix['expmat'],columns=matrix['genes'],index=matrix['cell_id'])
-    matrix_df.index.name='cell_id'
-    remove_df = joblib.load(filter_file)
+    # gather inputs. joblib IS dataframe.
+    matrix_df = joblib.load(infile)
+    remove_df = joblib.load(template)
 
     filtered_matrix = matrix_df.loc[ ~matrix_df.index.isin(remove_df['cell_id']) ]
 
     joblib.dump(filtered_matrix, outfile)
+    
     dir, base, label, ext = split_path(outfile)
     outfile = os.path.join(dir, f'{base}.tsv')
     logging.info(f'Writing data to TSV: {outfile} ')
@@ -76,6 +75,12 @@ if __name__ == '__main__':
                         help='Gathered input joblib files.')
     parser.add_argument('-o', '--outfiles', metavar='outfiles', default=None, nargs="+", type=str,
                         help='Output file.')
+    parser.add_argument('-t','--template', 
+                    metavar='template',
+                    default=None,
+                    required=False, 
+                    type=str, 
+                    help='cell_ids to keep. ')
     args = parser.parse_args()
 
     if args.debug:
@@ -86,5 +91,9 @@ if __name__ == '__main__':
     cp = ConfigParser()
     cp.read(args.config)
 
-    filter_cellid_np(infiles=args.infiles, outfiles=args.outfiles, stage=args.stage, cp=cp)
+    filter_cellid_np(   infiles = args.infiles, 
+                        outfiles = args.outfiles,
+                        template = args.template,  
+                        stage = args.stage, 
+                        cp = cp)
     logging.info(f'done processing output to {args.outfiles[0]}')

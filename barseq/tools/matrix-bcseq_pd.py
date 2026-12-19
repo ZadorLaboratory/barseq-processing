@@ -1,8 +1,8 @@
 #!/usr/bin/env python
 #
-# Aggregate bcseq data and create expression matrix (table) 
+# Aggregate bcseq data and create expression matrix (table)  
 # Generate barcode sequence string. 
-# 
+# Move to saving Pandas dataframe directly as joblib. 
 import argparse
 import joblib
 import logging
@@ -55,35 +55,20 @@ def make_matrix_py(infiles, outfiles, stage=None, cp=None):
     # Get parameters
     logging.info(f'handling stage={stage} to outdir={outdir}')
     stage_mode = cp.get(stage, 'stage_mode')
-    resource_dir = os.path.abspath(os.path.expanduser( cp.get('barseq','resource_dir')))
-    channel_names = get_config_list(cp, stage_mode, 'channels')
-    basecall_channels = get_config_list(cp, stage_mode, 'basecall_channels')
-    ch_idx = channel_names_index_map(basecall_channels, channel_names)
-
-    # basecall character starts at 1. 
-    basecall_dict = {}
-    for i, b in enumerate( basecall_channels ):
-        basecall_dict[i+1] = b
 
     data=joblib.load(infile)
-    for slice_id in data.keys():
-        slice_data = data[slice_id]
-        slist = []
-        for seq_array in slice_data['seq']:
-            sequence = ''.join( [ basecall_dict[x] for x in seq_array ]  ) 
-            slist.append(sequence)
-        data[slice_id]['sequence'] = np.array(slist)
-    
-
+    df = make_slice_dataframe(data)
+     
     logging.info(f'Writing data to joblib: {outfile} ')
-    joblib.dump( matrix_out, outfile)
+    joblib.dump( df, outfile)
 
     dir, base, label, ext = split_path(outfile)
     outfile = os.path.join(outdir, f'{base}_df.tsv')
     logging.info('Writing out to {outfile}...')
-    expmat.to_csv(outfile, sep='\t')
+    df.to_csv(outfile, sep='\t')
 
     logging.info(f'Done.')
+
 
 
 if __name__ == '__main__':

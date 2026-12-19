@@ -53,25 +53,22 @@ def aggregate_py(infiles, outfiles, stage=None, cp=None):
     logging.info(f'handling stage={stage} to outdir={outdir}')
     # resource_dir = os.path.abspath(os.path.expanduser( cp.get('barseq','resource_dir')))
 
-    rolonies=joblib.load(infile)
-    df = make_dict_dataframe(rolonies, keep_columns = ['cell_id', 'seq', 'seq_hd', 'slice_id'])    
+    data=joblib.load(infile)
+    df = make_slice_dataframe(data)
 
-    expmat = sdf.groupby( [ 'cell_id','sequence'], observed=True).size().reset_index(name='count')
+    # df = make_dict_dataframe(rolonies, keep_columns = ['cell_id', 'seq', 'seq_hd', 'slice_id'])    
+    # expmat = sdf.groupby( [ 'cell_id','sequence'], observed=True).size().reset_index(name='count')
     #expmat = gbdf.pivot(index='cell_id', columns='sequence',values='count') 
     #expmat.fillna(0.0, inplace=True) 
     #expmat = expmat.astype(int)
-    logging.info('Writing out to {outfile}...')
-    expmat.to_csv(outfile, sep='\t')
+
+    logging.info(f'Writing dataframe to joblib: {outfile} ')
+    joblib.dump( df, outfile)
 
     dir, base, label, ext = split_path(outfile)
-    outfile = os.path.join(outdir, f'{base}.joblib')
-    matrix_out = {}
-    matrix_out['expmat'] =  expmat.to_numpy()
-    # matrix_out['genes'] =  list(expmat.columns)
-    matrix_out['cell_id'] = list(expmat.index)
-
-    logging.info(f'Writing data to joblib: {outfile} ')
-    joblib.dump( matrix_out, outfile,)
+    outfile = os.path.join(outdir, f'{base}_df.tsv')
+    logging.info('Writing dataframe as TSV: {outfile}...')
+    df.to_csv(outfile, sep='\t')
     logging.info(f'Done.')
 
 

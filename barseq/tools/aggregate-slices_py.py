@@ -58,20 +58,24 @@ def aggregate_slices_py(infiles, outfiles, template=None, stage=None, cp=None):
     # Load input data from first position 
     data = joblib.load(infiles[0])
 
-    # Build empty slice-oriented dict, using first tile data as example. 
+    # Build empty slice-oriented dict, with superset of all column
+    # keys. 
     # Abstracted to work with all modalities and columns.   
-    slice_dict = {}
-    samp_tile = list( data.keys() )[0]
-    samp_data = data[samp_tile]
-    samp_keys = list( samp_data.keys()) 
-    samp_keys.append( 'cell_id')
-    samp_keys.append( 'slice_id')
+    
+    samp_keys = set()
+    for tile in list(data.keys()):
+        for key in data[tile].keys():
+            samp_keys.add(key)
+    samp_keys.add( 'cell_id')
+    samp_keys.add( 'slice_id')    
+    samp_keys = list(samp_keys)
 
     # Handle (global) cell_id and slice_id assignment 
     pos_idx_map = make_pos_idx_map(tilename_list, image_regex, position_group)
     n_slices =  len( set ( list( pos_idx_map.values() ) ) ) 
 
     # Initialize empty lists for all tiles per slice. 
+    slice_dict = {}
     for i in range(0, n_slices):
         slice_dict[i] = {}
         for k in samp_keys:

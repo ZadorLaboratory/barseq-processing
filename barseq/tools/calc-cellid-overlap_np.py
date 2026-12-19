@@ -26,12 +26,16 @@ from barseq.utils import *
 from barseq.imageutils import *
 
 
-def filter_cellid_np(infiles, outfiles, stage=None, cp=None):
+def calc_cellid_overlap_np(infiles, outfiles, template=None, stage=None, cp=None):
     if cp is None:
         cp = get_default_config()
     if stage is None:
         stage = 'filter-cellids'
 
+    # We know infiles are singletons, so grab first
+    infile = infiles[0]
+
+    # We know outfiles are singletons
     outfile = outfiles[0]
     (outdir, file) = os.path.split(outfile)
     dirpath, base, label, ext = split_path(outfile)
@@ -59,17 +63,14 @@ def filter_cellid_np(infiles, outfiles, stage=None, cp=None):
     # hypotenuse of maximum box.
     tree_search_radius = math.sqrt( 2 *  math.pow(2 * overlap_half_width, 2) )
 
-
-    # gather inputs. 
-    input_map = { 'matrix': 'matrix_geneseq.joblib',
-                  'segmentation': 'segmentation.joblib',
-                }
-                 
-    (matrix_file, seg_file) = select_input_files(infiles, input_map)
-    matrix = joblib.load(matrix_file)
-    expmat = matrix['expmat']
-    cells = joblib.load(seg_file)
+    # gather inputs.
+    logging.info(f'Loading infile={infile}')
+    cells = joblib.load(infile)
     tilename_list = nsort(list(cells.keys()))
+
+    logging.info(f'Loading template={template}')
+    matrix = joblib.load(template)
+    expmat = matrix['expmat']
 
     # build expression dataframe, indexed by cell_id, get summary expression value 
     expdf = pd.DataFrame(data=matrix['expmat'], columns=list(matrix['genes']), index=matrix['cell_id'])
@@ -204,6 +205,8 @@ if __name__ == '__main__':
                         help='Gathered input joblib files.')
     parser.add_argument('-o', '--outfiles', metavar='outfiles', default=None, nargs="+", type=str,
                         help='Output file.')
+    parser.add_argument('-t', '--template', metavar='template', default=None, required=False,
+                        type=str, help='expression/value matrix to use for choice of cell to keep.')
     args = parser.parse_args()
 
     if args.debug:
@@ -214,5 +217,8 @@ if __name__ == '__main__':
     cp = ConfigParser()
     cp.read(args.config)
 
-    filter_cellid_np(infiles=args.infiles, outfiles=args.outfiles, stage=args.stage, cp=cp)
+    calc_cellid_overlap_np( infiles=args.infiles, 
+                            outfiles=args.outfiles,
+                            template=args.template,  
+                            stage=args.stage, cp=cp)
     logging.info(f'done processing output to {args.outfiles[0]}')

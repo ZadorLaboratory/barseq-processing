@@ -2,7 +2,8 @@
 #
 # Aggregate hyb data and create expression matrix. 
 # Assign gene names to gene_id
-# 
+# Move to saving Pandas dataframe directly as joblib. 
+#  
 import argparse
 import joblib
 import logging
@@ -72,18 +73,19 @@ def make_matrix_py(infiles, outfiles, stage=None, cp=None):
     expmat.fillna(0.0, inplace=True) 
     expmat = expmat.astype(int)
 
-    matrix_out = {}
-    matrix_out['expmat'] =  expmat.to_numpy()
-    matrix_out['genes'] =  list(expmat.columns)
-    matrix_out['cell_id'] = list(expmat.index)
+    matrix_out = expmat
+    #matrix_out = {}
+    #matrix_out['expmat'] =  expmat.to_numpy()
+    #matrix_out['genes'] =  list(expmat.columns)
+    #matrix_out['cell_id'] = list(expmat.index)
 
-    logging.info(f'Writing data to joblib: {outfile} ')
+    logging.info(f'Writing dataframe to joblib: {outfile} ')
     joblib.dump( matrix_out, outfile,)
 
     dir, base, label, ext = split_path(outfile)
     outfile = os.path.join(outdir, f'{base}_df.tsv')
-    logging.info('Writing out to {outfile}...')
-    expmat.to_csv(outfile, sep='\t')
+    logging.info('Writing dataframe as TSV: {outfile}...')
+    matrix_out.to_csv(outfile, sep='\t')
 
     logging.info(f'Done.')
 

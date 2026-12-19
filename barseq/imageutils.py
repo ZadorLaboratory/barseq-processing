@@ -567,12 +567,10 @@ def make_slice_dataframe(data_dict, keep_columns = None  ):
             'lroi10x_x': array([5736.73265426, 6447.98265426, 5279.23265426, ..., 1302.25000012,
                     722.25000012,  422.25000012]),
 
-
-
     '''
     outdf_list = []
-    for slice_id in list(data_dict.keys()):
-        data = data_dict[slice_id]
+    for slice_idx in list(data_dict.keys()):
+        data = data_dict[slice_idx]
         outdf = pd.DataFrame()
         for col in list(data.keys()):
             try:
@@ -583,11 +581,12 @@ def make_slice_dataframe(data_dict, keep_columns = None  ):
         if keep_columns is not None:
             logging.debug(f'only keeping specified columns: {keep_columns}')
             outdf = outdf[ keep_columns ]
-        outdf['slice_id'] = slice_id
+        outdf['slice_id'] = slice_idx + 1
         outdf_list.append(outdf)
     outdf = pd.concat( outdf_list, ignore_index=True)
     outdf.reset_index(inplace=True, drop=True)
     return outdf
+
 
 
 def make_tiledict_dataframe(tile_dict, exclude=[]):
